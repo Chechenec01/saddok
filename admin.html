@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>СадДок — управление каталогом</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#17243b;font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid #e5e9f0;padding:14px 22px;display:flex;justify-content:space-between;align-items:center}.logo{font-size:24px;font-weight:850;color:#4165df}.logo span{color:#1b9b78}a{color:#4165df;text-decoration:none;font-weight:700}
+main{max-width:1000px;margin:32px auto;padding:0 20px}.intro{margin-bottom:22px}.intro h1{margin:0;font-size:30px;letter-spacing:-1px}.muted{color:#69768b;font-size:13px}
+.card{background:#fff;border:1px solid #e5e9f0;border-radius:17px;padding:22px;margin:18px 0}.card h2{font-size:19px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.full{grid-column:1/-1}label{display:block;font-size:13px;font-weight:750;margin-bottom:6px}input,select,textarea{width:100%;padding:12px;border:1px solid #dce2eb;border-radius:10px;font:inherit;background:white}textarea{min-height:90px;resize:vertical}.drop{padding:23px;border:2px dashed #cbd4e1;border-radius:12px;text-align:center;color:#69768b;cursor:pointer}.drop input{margin-top:10px;border:0;padding:0}.btn{border:0;border-radius:11px;padding:11px 16px;background:#4165df;color:#fff;font-weight:800;cursor:pointer}.btn.red{background:#fff0f0;color:#bd454e}.actions{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #edf0f4;font-size:13px}th{color:#69768b}.tablewrap{overflow:auto}.notice{background:#fff7e6;border:1px solid #f0dfb6;color:#745a22;padding:13px;border-radius:12px;font-size:13px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.card{padding:17px}main{margin-top:22px}}
+</style></head><body>
+<header><div class="logo">Сад<span>Док</span> · управление</div><a href="index.html">← Открыть сайт</a></header>
+<main><div class="intro"><h1>Управление каталогом</h1><div class="muted">Добавляйте материалы, которые появятся в каталоге на этом устройстве/в этом браузере.</div></div>
+<div class="notice">Важно: это локальная демонстрационная админ-панель, а не защищённый кабинет. Данные и файлы хранятся в браузере этого устройства. Для публичного магазина потребуется серверная база данных, авторизация администратора и безопасное файловое хранилище.</div>
+<section class="card"><h2>Добавить документ</h2><div class="grid">
+<div><label for="title">Название *</label><input id="title" placeholder="Например, План работы на неделю"></div>
+<div><label for="price">Цена, ₽ *</label><input id="price" type="number" min="1" value="99"></div>
+<div><label for="cat">Категория *</label><select id="cat"><option>Воспитателю</option><option>Методисту</option></select></div>
+<div><label for="kind">Тип материала</label><select id="kind"><option>Планы</option><option>Конспекты</option><option>Журналы</option><option>Все</option></select></div>
+<div class="full"><label for="desc">Описание</label><textarea id="desc" placeholder="Что входит в документ и кому он подойдёт"></textarea></div>
+<div class="full"><label for="file">Файл PDF, DOC, DOCX, XLS, XLSX или ZIP *</label><div class="drop"><input id="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip"><div class="muted">Файл будет сохранён в локальной базе браузера (IndexedDB).</div></div></div>
+</div><div class="actions"><button class="btn" id="add">Сохранить документ</button><button class="btn" style="background:#edf1ff;color:#4165df" id="clear">Очистить форму</button><span class="muted" id="status"></span></div></section>
+<section class="card"><h2>Добавленные документы</h2><div class="tablewrap"><table><thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Файл</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main>
+<script>
+const DB="saddok_db",STORE="docs";let db;
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function tx(mode){return db.transaction(STORE,mode).objectStore(STORE)}
+function all(){return new Promise((res,rej)=>{const r=tx("readonly").getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function render(){const docs=await all();document.getElementById("rows").innerHTML=docs.length?docs.map(d=>`<tr><td><b>${esc(d.title)}</b><br><span class="muted">${esc(d.desc)}</span></td><td>${esc(d.cat)} · ${esc(d.kind)}</td><td>${d.price} ₽</td><td>${esc(d.fileName)}</td><td><button class="btn red" data-del="${esc(d.id)}">Удалить</button></td></tr>`).join(""):'<tr><td colspan="5" class="muted">Пока нет добавленных документов.</td></tr>'}
+document.getElementById("add").onclick=async()=>{const title=document.getElementById("title").value.trim(),price=Number(document.getElementById("price").value),file=document.getElementById("file").files[0];if(!title||!price||price<1||!file){document.getElementById("status").textContent="Заполните название, корректную цену и выберите файл.";return}
+const doc={id:"u"+Date.now(),title,price,cat:document.getElementById("cat").value,kind:document.getElementById("kind").value,desc:document.getElementById("desc").value.trim(),fileName:file.name,blob:file};
+await new Promise((res,rej)=>{const r=tx("readwrite").put(doc);r.onsuccess=res;r.onerror=()=>rej(r.error)});localStorage.setItem("saddok_products",JSON.stringify((await all()).map(d=>({id:d.id,title:d.title,price:d.price,cat:d.cat,kind:d.kind,desc:d.desc,format:(d.fileName.split(".").pop()||"FILE").toUpperCase()}))));document.getElementById("status").textContent="Документ сохранён в браузере.";document.getElementById("title").value="";document.getElementById("desc").value="";document.getElementById("file").value="";await render()};
+document.getElementById("rows").onclick=async e=>{const b=e.target.closest("[data-del]");if(!b)return;await new Promise((res,rej)=>{const r=tx("readwrite").delete(b.dataset.del);r.onsuccess=res;r.onerror=()=>rej(r.error)});localStorage.setItem("saddok_products",JSON.stringify((await all()).map(d=>({id:d.id,title:d.title,price:d.price,cat:d.cat,kind:d.kind,desc:d.desc,format:(d.fileName.split(".").pop()||"FILE").toUpperCase()}))));render()};
+document.getElementById("clear").onclick=()=>{["title","desc","file"].forEach(id=>document.getElementById(id).value="");document.getElementById("status").textContent=""};
+(async()=>{try{db=await openDB();await render()}catch(e){document.getElementById("status").textContent="Не удалось открыть хранилище браузера. Попробуйте открыть сайт через локальный сервер или хостинг."}})();
+</script></body></html>
